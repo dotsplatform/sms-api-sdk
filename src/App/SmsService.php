@@ -17,6 +17,8 @@ use Dotsplatform\Sms\DTO\SmsList;
 use Dotsplatform\Sms\DTO\SmsMdDTO;
 use Dotsplatform\Sms\DTO\SmsMessageDTO;
 use Dotsplatform\Sms\DTO\SmsProviderType;
+use Dotsplatform\Sms\DTO\TestSendSmsDTO;
+use Dotsplatform\Sms\DTO\TestSendSmsResultDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneFiltersDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneList;
 use Dotsplatform\Sms\DTO\Statistics\SmsDeliveryCountsList;
@@ -118,5 +120,10 @@ class SmsService
     public function getProviderBalance(string $accountId, string $providerType): ?ProviderBalanceDTO
     {
         return $this->smsHttpClient->getProviderBalance($accountId, $providerType);
+    }
+
+    public function testSend(TestSendSmsDTO $dto): TestSendSmsResultDTO
+    {
+        return $this->smsHttpClient->testSend($dto);
     }
 }

@@ -15,6 +15,9 @@ class ProviderBalanceDTO extends DTO
 
     protected ?string $currency = null;
 
+    /** Why the provider gave no balance (bad key, provider down), when the sms service knows. */
+    protected ?string $error = null;
+
     public function getBalance(): ?float
     {
         return $this->balance;
@@ -23,5 +26,10 @@ class ProviderBalanceDTO extends DTO
     public function getCurrency(): ?string
     {
         return $this->currency;
+    }
+
+    public function getError(): ?string
+    {
+        return $this->error;
     }
 }

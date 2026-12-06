@@ -9,6 +9,8 @@ namespace Dotsplatform\Sms;
 
 use Dotsplatform\Sms\DTO\ProviderBalanceDTO;
 use Dotsplatform\Sms\DTO\SendPulseViberSenderNamesList;
+use Dotsplatform\Sms\DTO\TestSendSmsDTO;
+use Dotsplatform\Sms\DTO\TestSendSmsResultDTO;
 use Dotsplatform\Sms\DTO\SmsList;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneFiltersDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneList;
@@ -33,6 +35,7 @@ class SmsHttpClient extends HttpClient
     private const FIND_ACCOUNT_PROVIDER_URL_TEMPLATE = '/api/accounts/%s/providers/%s';
     private const GET_PROVIDER_BALANCE_URL_TEMPLATE = '/api/accounts/%s/providers/%s/balance';
     private const STORE_PROVIDER_SMS_URL_TEMPLATE = '/api/accounts/%s/providers/%s';
+    private const TEST_SEND_SMS_URL_TEMPLATE = '/api/accounts/%s/providers/%s/test-send';
     private const GET_PROVIDER_SENDPULSE_VIBER_SENDER_NAMES_URL_TEMPLATE = '/api/accounts/%s/providers/send-pulse/viber-names';
 
 
@@ -158,6 +161,25 @@ class SmsHttpClient extends HttpClient
         }
     }
 
+    /**
+     * Sends one SMS now through this provider only and waits for its answer (admin "send test").
+     * An unreachable service or an HTTP error comes back as a failed result, never as an exception.
+     */
+    public function testSend(TestSendSmsDTO $dto): TestSendSmsResultDTO
+    {
+        $url = $this->generateTestSendSmsUrl($dto->getAccountId(), $dto->getProviderType());
+        $body = [
+            'phone' => $dto->getPhone(),
+            'message' => $dto->getMessage(),
+        ];
+        try {
+            $response = $this->post($url, $body);
+        } catch (Exception) {
+            return TestSendSmsResultDTO::serviceUnavailable();
+        }
+        return TestSendSmsResultDTO::fromArray($response);
+    }
+
     public function getProviderSendPulseViberSenderNames(string $accountId): SendPulseViberSenderNamesList
     {
         $url = $this->generateProviderSendPulseViberSenderNamesUrl($accountId);
@@ -223,5 +245,10 @@ class SmsHttpClient extends HttpClient
     private function generateGetProviderBalanceUrl(string $accountId, string $providerType): string
     {
         return sprintf(self::GET_PROVIDER_BALANCE_URL_TEMPLATE, $accountId, $providerType);
+    }
+
+    private function generateTestSendSmsUrl(string $accountId, string $providerType): string
+    {
+        return sprintf(self::TEST_SEND_SMS_URL_TEMPLATE, $accountId, $providerType);
     }
 }
