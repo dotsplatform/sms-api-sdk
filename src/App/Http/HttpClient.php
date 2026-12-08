@@ -16,6 +16,8 @@ abstract class HttpClient
 {
     private const INTERNAL_GATEWAY_TOKEN_HEADER = 'X-Internal-Gateway-Token';
 
+    private const ERROR_DETAILS_MAX_LENGTH = 300;
+
     protected string $serviceHost;
 
     protected string $gatewayToken;
@@ -111,13 +113,58 @@ abstract class HttpClient
 
     protected function parseResponseStatus(ResponseInterface $response): void
     {
-        if ($response->getStatusCode() < 400) {
+        $statusCode = $response->getStatusCode();
+        if ($statusCode < 400) {
             return;
         }
-        throw new SmsHttpClientException(
-            'Sms Request failed with status code',
-            $response->getStatusCode(),
+
+        $exceptionMessage = sprintf(
+            'Sms Request failed with status code %d: %s',
+            $statusCode,
+            $this->makeSafeErrorDetails($response),
         );
+
+        // The status code stays in getCode(): callers already branch on it.
+        throw new SmsHttpClientException($exceptionMessage, $statusCode);
+    }
+
+    /**
+     * A short, log-safe description of the error response: the JSON "message"
+     * field when present, the raw body otherwise. Long digit runs are masked
+     * so a phone number echoed by the sms service never reaches the logs.
+     */
+    private function makeSafeErrorDetails(ResponseInterface $response): string
+    {
+        $responseBody = (string)$response->getBody();
+        $errorDetails = $this->extractErrorMessageFromBody($responseBody);
+
+        $errorDetails = preg_replace('/\s+/', ' ', $errorDetails) ?? '';
+        $errorDetails = preg_replace('/\d{6,}/', '***', $errorDetails) ?? '';
+        $errorDetails = trim($errorDetails);
+        if ($errorDetails === '') {
+            return 'empty response body';
+        }
+
+        if (mb_strlen($errorDetails) > self::ERROR_DETAILS_MAX_LENGTH) {
+            return mb_substr($errorDetails, 0, self::ERROR_DETAILS_MAX_LENGTH) . '...';
+        }
+
+        return $errorDetails;
+    }
+
+    private function extractErrorMessageFromBody(string $responseBody): string
+    {
+        $decodedBody = json_decode($responseBody, true);
+        if (!is_array($decodedBody)) {
+            return $responseBody;
+        }
+
+        $errorMessage = $decodedBody['message'] ?? null;
+        if (!is_string($errorMessage)) {
+            return $responseBody;
+        }
+
+        return $errorMessage;
     }
 
     private function prepareRequestBody(?array $body, array $params): array
