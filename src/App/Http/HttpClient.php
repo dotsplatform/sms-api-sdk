@@ -18,6 +18,12 @@ abstract class HttpClient
 
     private const ERROR_DETAILS_MAX_LENGTH = 300;
 
+    private const ERROR_BODY_READ_LIMIT_BYTES = 4096;
+
+    private const PHONE_MIN_DIGITS = 7;
+
+    private const MASK = '***';
+
     protected string $serviceHost;
 
     protected string $gatewayToken;
@@ -130,16 +136,20 @@ abstract class HttpClient
 
     /**
      * A short, log-safe description of the error response: the JSON "message"
-     * field when present, the raw body otherwise. Long digit runs are masked
-     * so a phone number echoed by the sms service never reaches the logs.
+     * field when present, the start of the raw body otherwise. Personal data and
+     * secrets the sms service might echo (phones, emails, tokens) are masked.
      */
     private function makeSafeErrorDetails(ResponseInterface $response): string
     {
-        $responseBody = (string)$response->getBody();
-        $errorDetails = $this->extractErrorMessageFromBody($responseBody);
+        $bodySlice = $this->readBodySlice($response);
+        if ($this->isBinary($bodySlice)) {
+            return 'non-text body';
+        }
+        $bodySlice = mb_scrub($bodySlice, 'UTF-8');
 
-        $errorDetails = preg_replace('/\s+/', ' ', $errorDetails) ?? '';
-        $errorDetails = preg_replace('/\d{6,}/', '***', $errorDetails) ?? '';
+        $errorDetails = $this->extractErrorMessage($bodySlice);
+        $errorDetails = preg_replace('/\s+/u', ' ', $errorDetails) ?? '';
+        $errorDetails = $this->maskSensitiveData($errorDetails);
         $errorDetails = trim($errorDetails);
         if ($errorDetails === '') {
             return 'empty response body';
@@ -152,19 +162,107 @@ abstract class HttpClient
         return $errorDetails;
     }
 
-    private function extractErrorMessageFromBody(string $responseBody): string
+    /**
+     * Reads only the start of the body, so a huge error page is never copied into memory.
+     */
+    private function readBodySlice(ResponseInterface $response): string
     {
-        $decodedBody = json_decode($responseBody, true);
+        $bodyStream = $response->getBody();
+        if ($bodyStream->isSeekable()) {
+            $bodyStream->rewind();
+        }
+
+        $bodySlice = $bodyStream->read(self::ERROR_BODY_READ_LIMIT_BYTES);
+
+        if ($bodyStream->isSeekable()) {
+            $bodyStream->rewind();
+        }
+
+        return $bodySlice;
+    }
+
+    private function isBinary(string $bodySlice): bool
+    {
+        return str_contains($bodySlice, "\0");
+    }
+
+    private function extractErrorMessage(string $bodySlice): string
+    {
+        $decodedBody = json_decode($bodySlice, true);
         if (!is_array($decodedBody)) {
-            return $responseBody;
+            return $bodySlice;
         }
 
         $errorMessage = $decodedBody['message'] ?? null;
         if (!is_string($errorMessage)) {
-            return $responseBody;
+            return $bodySlice;
+        }
+        if (trim($errorMessage) === '') {
+            return $bodySlice;
         }
 
         return $errorMessage;
+    }
+
+    private function maskSensitiveData(string $text): string
+    {
+        $text = $this->maskKeyValueSecrets($text);
+        $text = $this->maskEmails($text);
+        $text = $this->maskLongTokens($text);
+        $text = $this->maskPhoneLikeNumbers($text);
+
+        return $this->maskLongDigitRuns($text);
+    }
+
+    /**
+     * token=abc, api_key: abc, "password":"abc" → the key stays, the value is masked.
+     */
+    private function maskKeyValueSecrets(string $text): string
+    {
+        $secretPattern = '/([\w-]*(?:token|key|secret|password)[\w-]*)("?\s*[=:]\s*"?)[^\s",&;}]+/iu';
+
+        return preg_replace($secretPattern, '$1$2' . self::MASK, $text) ?? '';
+    }
+
+    private function maskEmails(string $text): string
+    {
+        $emailPattern = '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/u';
+
+        return preg_replace($emailPattern, self::MASK, $text) ?? '';
+    }
+
+    private function maskLongTokens(string $text): string
+    {
+        $longTokenPattern = '/[A-Za-z0-9_-]{20,}/';
+
+        return preg_replace($longTokenPattern, self::MASK, $text) ?? '';
+    }
+
+    /**
+     * +38 063 435 64 33, 063-435-64-33, (063) 435.64.33: digit groups joined by
+     * spaces, dashes, dots or parentheses, 7 or more digits in total.
+     */
+    private function maskPhoneLikeNumbers(string $text): string
+    {
+        $phoneCandidatePattern = '/\+?\(?\d[\d\s().-]*\d\)?/';
+
+        return preg_replace_callback(
+            $phoneCandidatePattern,
+            function (array $matches): string {
+                $digitsCount = preg_match_all('/\d/', $matches[0]);
+                if ($digitsCount < self::PHONE_MIN_DIGITS) {
+                    return $matches[0];
+                }
+
+                return self::MASK;
+            },
+            $text,
+        ) ?? '';
+    }
+
+    private function maskLongDigitRuns(string $text): string
+    {
+        return preg_replace('/\d{6,}/', self::MASK, $text) ?? '';
     }
 
     private function prepareRequestBody(?array $body, array $params): array
