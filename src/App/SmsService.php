@@ -12,6 +12,7 @@ use Dotsplatform\Sms\DTO\MainSmsDTO;
 use Dotsplatform\Sms\DTO\ProviderBalanceDTO;
 use Dotsplatform\Sms\DTO\SendPulseDTO;
 use Dotsplatform\Sms\DTO\SendPulseViberSenderNamesList;
+use Dotsplatform\Sms\DTO\SenderGeDTO;
 use Dotsplatform\Sms\DTO\SmsAccountSettingsDTO;
 use Dotsplatform\Sms\DTO\SmsList;
 use Dotsplatform\Sms\DTO\SmsMdDTO;
@@ -68,6 +69,12 @@ class SmsService
     {
         $response = $this->smsHttpClient->findAccountProviderByType($accountId, SmsProviderType::SMS_MD);
         return SmsMdDTO::fromArray($response['data'] ?? []);
+    }
+
+    public function findAccountProviderSenderGe(string $accountId): SenderGeDTO
+    {
+        $response = $this->smsHttpClient->findAccountProviderByType($accountId, SmsProviderType::SENDER_GE);
+        return SenderGeDTO::fromArray($response['data'] ?? []);
     }
 
     public function findAccountProviderMainSms(string $accountId): MainSmsDTO
