@@ -9,24 +9,33 @@ On 2026-12-08 account NORI was missing in the sms service; `POST /api/accounts/{
 showed only "Sms Request failed with status code" — the status sat in `getCode()` only, which Sentry does not show.
 
 ## Changes
-`Http/HttpClient::parseResponseStatus()` (called by `post()`, `put()`, `delete()`):
-- message is now `Sms Request failed with status code %d: %s`, e.g.
-  `Sms Request failed with status code 404: Not Found`,
-  `Sms Request failed with status code 422: The phone field is required.`;
-- **only 4xx answers get the new message.** Guzzle's `http_errors` is on, so a 5xx throws
+`Http/HttpClient::parseResponseStatus()` (called by `post()`, `put()`, `delete()`) now builds the message with the
+new `Http/ErrorResponseSummarizer`: `Sms Request failed with status code %d: %s`, e.g.
+`Sms Request failed with status code 404: Not Found`,
+`Sms Request failed with status code 422: The phone field is required.`
+
+- **Only 4xx answers get the new message.** Guzzle's `http_errors` is on, so a 5xx throws
   `GuzzleHttp\Exception\ServerException` inside `$client->post()`; `post()/put()/delete()` catch only
-  `ClientException`, so 5xx never reaches this method (unchanged behaviour). Connection errors are `ConnectException`;
-- reads at most 4096 bytes of the body (rewind, read, rewind) — the body is never copied whole; `json_decode` runs
-  on that slice only;
-- body with NUL bytes → `non-text body`; otherwise `mb_scrub` to valid UTF-8 (a slice cut mid-character is fine);
-- details = the JSON `message` field; the raw slice when the body is not JSON, has no string `message`, or the
-  message is empty;
-- masking: `key=value` / `"key":"value"` secrets whose key contains token|key|secret|password (key kept, value `***`),
-  emails, alphanumeric tokens of 20+ characters, phone-like numbers (digit groups joined by spaces, dashes, dots or
-  parentheses with 7+ digits in total, e.g. `+38 063 435 64 33`, `063-435-64-33`, `(063) 435.64.33`), and any
-  remaining run of 6+ digits. Side effect: dates like `2026-12-08` (8 digits) are masked too;
-- whitespace collapsed, cut to 300 characters (+ `...`), `empty response body` when there is nothing;
-- validation `errors` and debug `trace` are never included (only `message` is read).
+  `ClientException`, so 5xx never reaches this method (unchanged). Connection errors are `ConnectException`.
+- Reads at most 4096 bytes of the body (rewind, read, rewind) — the body is never copied whole.
+- Body with NUL bytes → `non-text body`; otherwise `mb_scrub` to valid UTF-8 (a slice cut mid-character is fine).
+- Details, in order: the JSON `message` of the decoded slice; when the slice does not decode (JSON longer than
+  4096 bytes), the `"message": "..."` string found by regex and unescaped; otherwise the raw slice. An empty
+  `message` also falls back to the raw slice. Validation `errors` and debug `trace` never appear when a `message`
+  exists (Laravel puts `message` first).
+- Masking (`***`):
+  - `key=value` and JSON `"key":"value"` where the key is identifier-like: api_key, x-api-key, access_token,
+    refresh_token, auth_token, token, client_secret, secret, private_key, password, passwd (also with a prefix,
+    e.g. `sms_api_key`). Plain-English `key: phone` stays;
+  - emails;
+  - runs of 20+ `[A-Za-z0-9_-]` that mix letters **and** digits (tokens). UUIDs, `SNAKE_CASE`/`snake_case` codes and
+    class names stay;
+  - phone-like numbers: 7+ digits that start with `+` or have separators (space, dash, dot, parentheses) inside —
+    `+38 063 435 64 33`, `063-435-64-33`, `(063) 435.64.33`, `+380634356433`. ISO dates/times
+    (`2026-12-08 10:15:30`) are never touched;
+  - plain runs of 6+ digits (`1234567`) — on purpose: an unformatted phone or code looks the same as a long order
+    id, so long ids are hidden too. Digits inside words, UUIDs and dash-joined values stay.
+- Whitespace collapsed, cut to 300 characters (+ `...`), `empty response body` when there is nothing.
 
 Unchanged: exception class `SmsHttpClientException`, `getCode()` = HTTP status.
 Left alone (pre-existing): `get()` has no try/catch, so a 4xx there throws Guzzle's `ClientException`, and its
@@ -44,8 +53,11 @@ None, unless a caller matches the exact old message text (none found in ~/Work).
 None: string work only on the error path.
 
 ## Tests
-The package has no test suite. PHPStan 2 on `src` (level 6 config): no new errors in `HttpClient.php`
-(the bundled phpstan 1.x does not start on PHP 8.5 — pre-existing). Smoke script calling `parseResponseStatus()`
-directly: 200, 404, 422, phone in message (plain and with separators), email/token/password/JWT-like token,
-empty message, 18 KB HTML (read capped at 4096 bytes), binary (PNG header), multibyte char cut at the 4096 boundary,
-Latin-1 byte, empty body — all messages valid UTF-8, nothing sensitive left, codes unchanged.
+New PHPUnit suite (`composer test`, phpunit ^11.5 added to require-dev; composer.lock only gains phpunit and its
+dependencies, no existing package changed): `tests/Http/ErrorResponseSummarizerTest.php`, 30 tests — 12 messages
+that must stay visible (UUID, error codes, snake_case, class name, ISO date/time, short ids, counts, "key: phone",
+provider key, price, validation, Not Found), 8 that must be masked (7-digit run, spaced/dashed/parenthesised/
+international phones, email, `token=`, JSON-quoted secrets, `x-api-key =`, long mixed token), JSON over 4096 bytes,
+empty message, multibyte cut, long non-token words, Latin-1, binary, empty body, stream rewind, and the 404
+exception message + code. PHPStan 2 on `src` (level-6 config): no new errors (the bundled phpstan 1.x does not start
+on PHP 8.5 — pre-existing).
