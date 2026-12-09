@@ -5,7 +5,7 @@
  * @author    Yehor Herasymchuk <yehor@dotsplatform.com>
  */
 
-namespace Tests;
+namespace Dotsplatform\Sms\Tests;
 
 use PHPUnit\Framework\TestCase as BaseTestCase;
 

@@ -5,12 +5,12 @@
  * @author    Yehor Herasymchuk <yehor@dotsplatform.com>
  */
 
-namespace Tests\Http;
+namespace Dotsplatform\Sms\Tests\Http;
 
 use Dotsplatform\Sms\Http\ConnectionOptions;
 use Dotsplatform\Sms\Http\CurlConnectionShareResolver;
-use Tests\TestCase;
-use Tests\TestConfig;
+use Dotsplatform\Sms\Tests\TestCase;
+use Dotsplatform\Sms\Tests\TestConfig;
 
 class ConnectionOptionsTest extends TestCase
 {

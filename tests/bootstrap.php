@@ -5,7 +5,7 @@
  * @author    Yehor Herasymchuk <yehor@dotsplatform.com>
  */
 
-use Tests\TestConfig;
+use Dotsplatform\Sms\Tests\TestConfig;
 
 require __DIR__ . '/../vendor/autoload.php';
 

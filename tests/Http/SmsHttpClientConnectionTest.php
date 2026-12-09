@@ -5,7 +5,7 @@
  * @author    Yehor Herasymchuk <yehor@dotsplatform.com>
  */
 
-namespace Tests\Http;
+namespace Dotsplatform\Sms\Tests\Http;
 
 use Dotsplatform\Sms\DTO\SmsMessageDTO;
 use Dotsplatform\Sms\SmsHttpClient;
@@ -14,8 +14,8 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
-use Tests\TestCase;
-use Tests\TestConfig;
+use Dotsplatform\Sms\Tests\TestCase;
+use Dotsplatform\Sms\Tests\TestConfig;
 
 class SmsHttpClientConnectionTest extends TestCase
 {

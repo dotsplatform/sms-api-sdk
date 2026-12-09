@@ -5,7 +5,7 @@
  * @author    Yehor Herasymchuk <yehor@dotsplatform.com>
  */
 
-namespace Tests;
+namespace Dotsplatform\Sms\Tests;
 
 /**
  * The values the test config() helper (tests/bootstrap.php) returns, by full dotted key.

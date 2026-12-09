@@ -122,15 +122,26 @@ abstract class HttpClient
         return $this->decodeResponse($response);
     }
 
+    protected function makeErrorResponseSummarizer(): ErrorResponseSummarizer
+    {
+        return new ErrorResponseSummarizer();
+    }
+
     protected function parseResponseStatus(ResponseInterface $response): void
     {
-        if ($response->getStatusCode() < 400) {
+        $statusCode = $response->getStatusCode();
+        if ($statusCode < 400) {
             return;
         }
-        throw new SmsHttpClientException(
-            'Sms Request failed with status code',
-            $response->getStatusCode(),
+
+        $exceptionMessage = sprintf(
+            'Sms Request failed with status code %d: %s',
+            $statusCode,
+            $this->makeErrorResponseSummarizer()->summarize($response),
         );
+
+        // The status code stays in getCode(): callers already branch on it.
+        throw new SmsHttpClientException($exceptionMessage, $statusCode);
     }
 
     private function prepareRequestBody(?array $body, array $params): array
