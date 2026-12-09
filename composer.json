@@ -6,6 +6,11 @@
             "Dotsplatform\\Sms\\": "src/App"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Dotsplatform\\Sms\\Tests\\": "tests/"
+        }
+    },
     "authors": [
         {
             "name": "Yehor Herasymchuk",
@@ -21,12 +26,14 @@
     },
     "require-dev": {
         "phpstan/phpstan": "^1.2",
-        "eduarguz/shift-php-cs": "^3.0"
+        "eduarguz/shift-php-cs": "^3.0",
+        "phpunit/phpunit": "^11.5"
     },
     "scripts": {
         "init-pre-commit": [
             "cp .git-hooks-pre-commit .git/hooks/pre-commit"
-        ]
+        ],
+        "test": "phpunit"
     },
     "extra": {
         "laravel": {
