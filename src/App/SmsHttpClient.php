@@ -15,6 +15,8 @@ use Dotsplatform\Sms\DTO\SmsList;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneFiltersDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneList;
 use Dotsplatform\Sms\DTO\Statistics\SmsDeliveryCountsList;
+use Dotsplatform\Sms\DTO\Statistics\SmsStatsDTO;
+use Dotsplatform\Sms\DTO\Statistics\SmsStatsFiltersDTO;
 use Dotsplatform\Sms\Http\HttpClient;
 use Exception;
 use GuzzleHttp\Exception\ClientException;
@@ -30,6 +32,7 @@ class SmsHttpClient extends HttpClient
     private const GET_SMS_COUNT_BY_PHONE_URL_TEMPLATE = '/api/accounts/%s/sms/statistics/count-by-phone';
     private const GET_DELIVERY_COUNTS_BY_REFERENCE_URL_TEMPLATE = '/api/accounts/%s/sms/statistics/delivery-by-reference';
     private const SEND_SMS_URL_TEMPLATE = '/api/accounts/%s/sms';
+    private const GET_SMS_STATS_URL_TEMPLATE = '/api/accounts/%s/sms/stats';
     private const STORE_ACCOUNT_URL_TEMPLATE = '/api/accounts';
     private const FIND_ACCOUNT_URL_TEMPLATE = '/api/accounts/%s';
     private const FIND_ACCOUNT_PROVIDER_URL_TEMPLATE = '/api/accounts/%s/providers/%s';
@@ -94,6 +97,19 @@ class SmsHttpClient extends HttpClient
             'query' => $params,
         ]);
         return SmsCountByPhoneList::fromArray($response);
+    }
+
+    /**
+     * SMS of one account per hour or per day by status group. Throws on HTTP errors (GuzzleException).
+     */
+    public function getSmsStats(SmsStatsFiltersDTO $dto): SmsStatsDTO
+    {
+        $url = sprintf(self::GET_SMS_STATS_URL_TEMPLATE, $dto->getAccountId());
+        $response = $this->get($url, [
+            'query' => $dto->toQueryParams(),
+        ]);
+
+        return SmsStatsDTO::fromArray($response);
     }
 
     public function storeAccount(StoreAccountDTO $dto): void
