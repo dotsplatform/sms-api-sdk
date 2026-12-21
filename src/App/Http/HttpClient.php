@@ -41,18 +41,31 @@ abstract class HttpClient
     protected function makeClient(): GuzzleClient
     {
         if (!isset($this->client)) {
-            $this->client = new GuzzleClient(
-                [
-                    'base_uri' => $this->serviceHost,
-                    'headers' => [
-                        'Accept' => 'application/json',
-                        self::INTERNAL_GATEWAY_TOKEN_HEADER => $this->gatewayToken,
-                    ]
-                ]
-            );
+            $this->client = new GuzzleClient($this->buildClientConfig());
         }
 
         return $this->client;
+    }
+
+    protected function makeConnectionOptions(): ConnectionOptions
+    {
+        return new ConnectionOptions(new CurlConnectionShareResolver());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildClientConfig(): array
+    {
+        $clientConfig = [
+            'base_uri' => $this->serviceHost,
+            'headers' => [
+                'Accept' => 'application/json',
+                self::INTERNAL_GATEWAY_TOKEN_HEADER => $this->gatewayToken,
+            ],
+        ];
+
+        return array_merge($clientConfig, $this->makeConnectionOptions()->build());
     }
 
     protected function get(string $uri, array $params = []): array
@@ -109,15 +122,26 @@ abstract class HttpClient
         return $this->decodeResponse($response);
     }
 
+    protected function makeErrorResponseSummarizer(): ErrorResponseSummarizer
+    {
+        return new ErrorResponseSummarizer();
+    }
+
     protected function parseResponseStatus(ResponseInterface $response): void
     {
-        if ($response->getStatusCode() < 400) {
+        $statusCode = $response->getStatusCode();
+        if ($statusCode < 400) {
             return;
         }
-        throw new SmsHttpClientException(
-            'Sms Request failed with status code',
-            $response->getStatusCode(),
+
+        $exceptionMessage = sprintf(
+            'Sms Request failed with status code %d: %s',
+            $statusCode,
+            $this->makeErrorResponseSummarizer()->summarize($response),
         );
+
+        // The status code stays in getCode(): callers already branch on it.
+        throw new SmsHttpClientException($exceptionMessage, $statusCode);
     }
 
     private function prepareRequestBody(?array $body, array $params): array

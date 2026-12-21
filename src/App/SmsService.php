@@ -23,6 +23,8 @@ use Dotsplatform\Sms\DTO\TestSendSmsResultDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneFiltersDTO;
 use Dotsplatform\Sms\DTO\Statistics\SmsCountByPhoneList;
 use Dotsplatform\Sms\DTO\Statistics\SmsDeliveryCountsList;
+use Dotsplatform\Sms\DTO\Statistics\SmsStatsDTO;
+use Dotsplatform\Sms\DTO\Statistics\SmsStatsFiltersDTO;
 use Dotsplatform\Sms\DTO\StoreAccountDTO;
 use Dotsplatform\Sms\DTO\StoreProviderDTO;
 use Dotsplatform\Sms\DTO\TurboSmsDTO;
@@ -117,6 +119,14 @@ class SmsService
     public function getDeliveryCountsByReferences(string $accountId, array $externalReferences): SmsDeliveryCountsList
     {
         return $this->smsHttpClient->getDeliveryCountsByReferences($accountId, $externalReferences);
+    }
+
+    /**
+     * SMS of one account per hour or per day by status group (successful / failed / declined by limit / other).
+     */
+    public function getSmsStats(SmsStatsFiltersDTO $dto): SmsStatsDTO
+    {
+        return $this->smsHttpClient->getSmsStats($dto);
     }
 
     public function getProviderSendPulseViberSenderNames(string $accountId): SendPulseViberSenderNamesList
